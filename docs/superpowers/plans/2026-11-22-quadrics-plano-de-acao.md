@@ -66,6 +66,8 @@
 
 **Desenvolvimento local em 24/11/2026 — endpoint de reserva.** O cliente agora pede a reserva Supabase a uma rota do servidor. Ela confere origem, sessão, campos e tamanho do pedido antes de gravar; o seletor R2 é recusado antes de criar sessão enquanto envio, retomada, cancelamento e reconciliação não estiverem conectados. A suíte passou com 197 testes, a geração de tipos e o TypeScript passaram; o ESLint não encontrou erros e manteve um aviso preexistente em `tests/restore-check.test.mjs`. A migration R2 continua sem aplicação e sem teste SQL.
 
+**Desenvolvimento local em 24/11/2026 — autorização de envio direto.** Foi adicionada uma rota autenticada que valida origem e corpo limitado, registra a autorização no PostgreSQL e só então devolve a URL temporária do R2; erros internos não são enviados ao navegador. A rota ainda não é chamada pelo cliente e o R2 segue bloqueado na reserva. Passaram 199 testes, build do Next, geração de tipos, TypeScript, lint dos arquivos alterados e `git diff --check`. A migration R2 segue sem aplicação.
+
 ## Entrega 3 — Integrar e validar o R2
 
 **Depende da Entrega 2.** Configurar primeiro um bucket privado de homologação. Os segredos ficam no servidor.
@@ -73,6 +75,7 @@
 - [ ] Criar o transporte R2 e habilitar somente por configuração. Emitir autorizações temporárias restritas à operação e à chave reservada. Usar upload direto e, para arquivos grandes, guardar o identificador do envio por partes e permitir retomar após queda de conexão.
   - [x] Preparar o seletor server-side, com Supabase como padrão, e a reserva R2 exclusiva de serviço, que valida membro, workspace, galeria, metadados, chave e cota.
   - [x] Conectar a reserva Supabase ao cliente por uma rota autenticada e protegida contra chamadas de outra origem.
+  - [x] Preparar a rota autenticada para assinar um PUT R2 somente depois de registrar a autorização no banco.
   - [ ] Integrar reservas R2, operações assinadas e transporte à rota e ao cliente; concluir retomada, cancelamento e reconciliação antes de permitir seleção R2.
 - [ ] Com os dois provedores, validar envio pequeno, retomada, confirmação repetida, arquivo divergente, expiração e descarte. Exercitar processamento, miniaturas, download, ZIP com objetos dos dois provedores, exclusão e restauração.
 - [ ] Antes de decidir sobre arquivos existentes, inventariar o volume e a origem. Se forem copiados, preservar as chaves, verificar quantidade, integridade e leitura no destino e só então atualizar as referências. Manter as cópias de origem durante o período de observação.
