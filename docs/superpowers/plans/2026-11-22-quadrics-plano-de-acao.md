@@ -68,6 +68,12 @@
 
 **Desenvolvimento local em 24/11/2026 — autorização de envio direto.** Foi adicionada uma rota autenticada que valida origem e corpo limitado, registra a autorização no PostgreSQL e só então devolve a URL temporária do R2; erros internos não são enviados ao navegador. A rota ainda não é chamada pelo cliente e o R2 segue bloqueado na reserva. Passaram 199 testes, build do Next, geração de tipos, TypeScript, lint dos arquivos alterados e `git diff --check`. A migration R2 segue sem aplicação.
 
+**Desenvolvimento local em 24/11/2026 — confirmação do envio direto.** Foi adicionada a rota autenticada que valida a reserva e os metadados físicos do objeto R2 antes de finalizar a foto no PostgreSQL. O cliente ainda não chama as rotas de autorização e confirmação; a retomada e o cancelamento continuam pendentes. Passaram 199 testes, build do Next, geração de tipos, TypeScript e lint dos arquivos alterados. A migration R2 não foi aplicada.
+
+**Desenvolvimento local em 24/11/2026 — retomada multipart.** O transporte de servidor agora lista as partes recebidas, valida número, tamanho e ETag e permite retomar sem aceitar respostas truncadas ou duplicadas. Assinatura e leitura de partes só funcionam enquanto a sessão permanece em `started`, evitando novas partes durante a conclusão. Passaram 201 testes, incluindo os casos multipart, e o lint dos arquivos alterados. A operação ainda não está exposta ao cliente; R2 permanece desativado.
+
+**Desenvolvimento local em 24/11/2026 — ciclo multipart no servidor.** Foi preparada uma camada que coordena reserva de intenção, início, registro do identificador, leitura e assinatura de partes, conclusão e cancelamento. Se o armazenamento iniciar o envio e o banco falhar ao guardar o identificador, a camada tenta abortar e só libera a reserva após provar o encerramento. O cancelamento multipart só é confirmado com upload fechado e objeto ausente. Passaram 206 testes, lint dos arquivos alterados e `git diff --check`. A camada ainda não está conectada a rotas/cliente nem foi exercitada com bucket real.
+
 ## Entrega 3 — Integrar e validar o R2
 
 **Depende da Entrega 2.** Configurar primeiro um bucket privado de homologação. Os segredos ficam no servidor.
@@ -76,6 +82,9 @@
   - [x] Preparar o seletor server-side, com Supabase como padrão, e a reserva R2 exclusiva de serviço, que valida membro, workspace, galeria, metadados, chave e cota.
   - [x] Conectar a reserva Supabase ao cliente por uma rota autenticada e protegida contra chamadas de outra origem.
   - [x] Preparar a rota autenticada para assinar um PUT R2 somente depois de registrar a autorização no banco.
+  - [x] Preparar a rota autenticada de confirmação, que valida o objeto no R2 antes de registrar a foto.
+  - [x] Preparar validação das partes multipart já recebidas para permitir a retomada segura.
+  - [x] Preparar coordenação testável do ciclo multipart, mantendo reserva e estado quando a limpeza não pode ser provada.
   - [ ] Integrar reservas R2, operações assinadas e transporte à rota e ao cliente; concluir retomada, cancelamento e reconciliação antes de permitir seleção R2.
 - [ ] Com os dois provedores, validar envio pequeno, retomada, confirmação repetida, arquivo divergente, expiração e descarte. Exercitar processamento, miniaturas, download, ZIP com objetos dos dois provedores, exclusão e restauração.
 - [ ] Antes de decidir sobre arquivos existentes, inventariar o volume e a origem. Se forem copiados, preservar as chaves, verificar quantidade, integridade e leitura no destino e só então atualizar as referências. Manter as cópias de origem durante o período de observação.
