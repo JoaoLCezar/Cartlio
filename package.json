@@ -36,6 +36,7 @@
     "maintenance": "node scripts/run-maintenance.mjs",
     "storage:audit": "node scripts/audit-storage.mjs",
     "storage:cleanup": "node scripts/cleanup-storage-orphans.mjs",
+    "r2:cors:policy": "node scripts/generate-r2-cors-policy.mjs",
     "db:start": "supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta && supabase seed buckets --local",
     "db:seed": "supabase seed buckets --local",
     "db:reset": "supabase db reset",

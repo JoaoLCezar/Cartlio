@@ -8,6 +8,12 @@ select ok(not has_function_privilege('anon',
   'public.reserve_r2_photo_upload(uuid,uuid,uuid,uuid,text,text,bigint)', 'EXECUTE'),
   'Anonymous callers cannot create R2 reservations');
 
+select ok(exists (select 1 from pg_constraint where conrelid = 'public.upload_sessions'::regclass
+  and conname = 'upload_sessions_storage_provider_check' and pg_get_constraintdef(oid) not ilike '%r2%'),
+  'R2 reservations remain disabled unless an isolated test explicitly opens the gate');
+alter table public.upload_sessions drop constraint upload_sessions_storage_provider_check;
+alter table public.photos drop constraint photos_storage_provider_check;
+
 insert into auth.users (id, instance_id, aud, role, email) values
   ('36363636-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'r2-reserve-owner@quadrics.test'),
   ('36363636-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'r2-reserve-outsider@quadrics.test');

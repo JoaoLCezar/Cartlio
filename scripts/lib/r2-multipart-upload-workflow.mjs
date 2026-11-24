@@ -121,6 +121,11 @@ export function createR2MultipartUploadWorkflow({ userClient, serviceClient, mul
     async cancel(scope) {
       const actor = await actorId();
       const args = { p_actor_id: actor, ...scopeArgs(scope) };
+      const current = await loadSession(scope);
+      if (current.r2_multipart_state == null && current.r2_multipart_upload_id == null) {
+        const direct = await callService("begin_r2_direct_upload_cancellation", args);
+        return direct.state === "canceled";
+      }
       const cancellation = await callService("begin_r2_multipart_cancellation", args);
       if (cancellation.state === "canceled") return true;
       if (cancellation.storage_provider !== "r2" || cancellation.state !== "canceling"

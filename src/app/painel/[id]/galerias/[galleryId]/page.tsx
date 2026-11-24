@@ -30,7 +30,7 @@ export default async function EditGalleryPage({ params }: { params: Promise<{ id
       .eq("tenant_id", id).eq("gallery_id", galleryId).is("deletion_requested_at", null)
       .order("sort_order", { ascending: true }).order("created_at", { ascending: false }).order("id", { ascending: true })
       .range(0, initialPhotoGridPageSize - 1),
-    supabase.from("upload_sessions").select("id, object_path, storage_provider, original_filename, content_type, byte_size, state, expires_at").eq("tenant_id", id).eq("gallery_id", galleryId).in("state", ["reserved", "canceling"]).order("created_at"),
+    supabase.from("upload_sessions").select("id, object_path, storage_provider, original_filename, content_type, byte_size, state, expires_at, r2_put_authorized_at, r2_multipart_state, r2_multipart_upload_id").eq("tenant_id", id).eq("gallery_id", galleryId).in("state", ["reserved", "canceling"]).order("created_at"),
     supabase.rpc("workspace_storage_usage", { p_tenant_id: id }),
     supabase.from("gallery_shares").select("id, created_at, last_rotated_at, expires_at, revoked_at, submitted_at, submitted_name, selection_reviewed_at, downloads_enabled, selection_limit, share_mode, pin_enabled, revision_requested_at, revision_message").eq("tenant_id", id).eq("gallery_id", galleryId).order("created_at", { ascending: false }),
   ]);

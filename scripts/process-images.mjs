@@ -1,5 +1,6 @@
 import { maintenanceClient } from "./lib/maintenance-client.mjs";
 import { inputLimit, InvalidPhotoError, renderWatermarkedImages } from "./lib/image-processing.mjs";
+import { createOriginalPhotoReader } from "./lib/original-photo-reader.mjs";
 
 const args = process.argv.slice(2);
 if (!["--local", "--remote"].includes(args[0]) || ![1, 3].includes(args.length) || (args.length === 3 && args[1] !== "--tenant")) {
@@ -10,8 +11,6 @@ const tenantId = args[2];
 if (tenantId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) throw new Error("Workspace inválido.");
 
 const workerLimit = 100;
-let r2Access;
-
 function derivativePath(photo) {
   return `${photo.tenant_id}/${photo.gallery_id}/${photo.id}.webp`;
 }
@@ -23,29 +22,15 @@ async function removeDerivatives(client, path) {
   }
 }
 
-async function readOriginalBytes(client, photo) {
-  if (photo.storage_provider === "r2") {
-    const { createR2OriginalAccess } = await import("./lib/r2-originals.mjs");
-    r2Access ??= createR2OriginalAccess();
-    try {
-      return await r2Access.readVerifiedOriginal(photo);
-    } catch (error) {
-      if (error.message === "R2_ORIGINAL_CHANGED" || error.message === "UPLOAD_MISMATCH") {
-        throw new InvalidPhotoError("Original diferente da foto confirmada.");
-      }
-      throw error;
-    }
-  }
-  if (photo.storage_provider !== undefined && photo.storage_provider !== "supabase") {
-    throw new Error("Provedor do original não disponível.");
-  }
-  const downloaded = await client.storage.from("gallery-originals").download(photo.object_path);
-  if (downloaded.error || !downloaded.data) throw new Error("Original indisponível.");
-  return Buffer.from(await downloaded.data.arrayBuffer());
-}
-
 try {
   const client = maintenanceClient(mode);
+  const readOriginalBytes = createOriginalPhotoReader({
+    client,
+    async r2AccessFactory() {
+      const { createR2OriginalAccess } = await import("./lib/r2-originals.mjs");
+      return createR2OriginalAccess();
+    },
+  });
   const counts = { examined: 0, ready: 0, invalid: 0, retry: 0, failed: 0 };
   let stopping = false;
   const requestStop = () => { stopping = true; };
@@ -62,7 +47,7 @@ try {
     let width;
     let height;
     try {
-      const bytes = await readOriginalBytes(client, photo);
+      const bytes = await readOriginalBytes(photo);
       if (bytes.length !== photo.byte_size || bytes.length > inputLimit) throw new InvalidPhotoError("Tamanho inválido.");
       const workspace = await client.from("tenants").select("name").eq("id", photo.tenant_id).maybeSingle();
       if (workspace.error || !workspace.data?.name) throw new Error("Workspace unavailable.");

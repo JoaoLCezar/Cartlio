@@ -72,7 +72,7 @@ test("reservation handler rejects cross-origin, unauthenticated, malformed, over
 });
 
 test("reservation handler refuses the R2 selector before writing while its transfer lifecycle is incomplete", async () => {
-  const deps = dependencies({ env: { CARTLIO_ORIGINAL_STORAGE_PROVIDER: "r2" } });
+  const deps = dependencies({ env: { QUADRICS_ORIGINAL_STORAGE_PROVIDER: "r2" } });
   const result = await readResponse(await handlePhotoUploadReservation(request(), deps));
 
   assert.deepEqual(result, { status: 503, body: { error: "UPLOAD_PROVIDER_UNSUPPORTED" } });

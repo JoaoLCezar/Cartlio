@@ -49,9 +49,11 @@ test("R2 PUT signature requires create-only, the reserved content type and the e
   assert.equal(url.searchParams.get("X-Amz-Expires"), "60");
   assert.match(url.searchParams.get("X-Amz-Signature"), /^[a-f0-9]{64}$/);
   const signedHeaders = url.searchParams.get("X-Amz-SignedHeaders").split(";");
-  for (const header of ["if-none-match", "content-type", "content-length"]) assert.ok(signedHeaders.includes(header), header);
+  for (const header of ["if-none-match", "content-type", "content-length", "x-amz-meta-write-id"]) assert.ok(signedHeaders.includes(header), header);
   assert.equal(signed.method, "PUT");
-  assert.deepEqual(signed.headers, { "Content-Type": "image/png", "If-None-Match": "*" });
+  assert.deepEqual(signed.headers, {
+    "Content-Type": "image/png", "If-None-Match": "*", "x-amz-meta-write-id": photo.id,
+  });
   assert.deepEqual(requests, []);
 });
 

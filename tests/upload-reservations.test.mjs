@@ -35,6 +35,12 @@ test("original storage provider defaults to Supabase and never reads a public se
   assert.equal(resolveOriginalStorageProvider({ NEXT_PUBLIC_CARTLIO_ORIGINAL_STORAGE_PROVIDER: "r2" }), "supabase");
   assert.equal(resolveOriginalStorageProvider({}), "supabase");
   assert.equal(resolveOriginalStorageProvider({ CARTLIO_ORIGINAL_STORAGE_PROVIDER: "supabase" }), "supabase");
+  assert.equal(resolveOriginalStorageProvider({ QUADRICS_ORIGINAL_STORAGE_PROVIDER: "supabase" }), "supabase");
+  assert.equal(resolveOriginalStorageProvider(serviceConfig({ QUADRICS_ORIGINAL_STORAGE_PROVIDER: "" })), "r2");
+  assert.equal(resolveOriginalStorageProvider({
+    ...serviceConfig({ CARTLIO_ORIGINAL_STORAGE_PROVIDER: "supabase" }),
+    QUADRICS_ORIGINAL_STORAGE_PROVIDER: "r2",
+  }), "r2");
 });
 
 test("R2 selection requires complete private storage and Supabase service credentials", () => {

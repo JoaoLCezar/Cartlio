@@ -1,4 +1,5 @@
 import { maintenanceClient } from "./lib/maintenance-client.mjs";
+import { reconcileR2MultipartUploads } from "./lib/reconcile-r2-multipart-uploads.mjs";
 
 const args = process.argv.slice(2);
 if (!["--local", "--remote"].includes(args[0]) || ![1, 3].includes(args.length) || (args.length === 3 && args[1] !== "--tenant")) {
@@ -35,10 +36,17 @@ try {
       failed += 1; // Keep durable state for the next attempt; do not log credentials.
     }
   }
-  const r2 = await client.rpc("reconcile_r2_upload_reservations", { p_tenant_id: tenantId ?? null });
-  if (r2.error) failed += 1;
+  let r2 = null;
+  try {
+    r2 = await reconcileR2MultipartUploads(client, { tenantId: tenantId ?? null });
+    failed += r2.multipart?.failed ?? 0;
+  } catch {
+    failed += 1;
+  }
   const summary = { examined: sessions.length, cleaned, failed };
-  if (!r2.error && (r2.data?.examined || r2.data?.held)) summary.r2 = r2.data;
+  if (r2) {
+    summary.r2 = r2;
+  }
   console.log(JSON.stringify(summary));
   if (failed) process.exitCode = 1;
 } catch {

@@ -103,13 +103,17 @@ export function createR2OriginalAccess(env = process.env, { requestHandler } = {
       }
       const url = await getSignedUrl(client, new PutObjectCommand({
         Bucket: bucket, Key: path, ContentType: type, ContentLength: bytes, IfNoneMatch: "*",
+        Metadata: { "write-id": reservation.id },
       }), {
         signingDate: new Date(now),
         expiresIn,
         signableHeaders: new Set(["content-length", "content-type", "if-none-match"]),
+        unhoistableHeaders: new Set(["x-amz-meta-write-id"]),
       });
       // The browser sets Content-Length from the file body; it is part of the signature.
-      return { url, method: "PUT", headers: { "Content-Type": type, "If-None-Match": "*" } };
+      return { url, method: "PUT", headers: {
+        "Content-Type": type, "If-None-Match": "*", "x-amz-meta-write-id": reservation.id,
+      } };
     },
 
     openVerifiedOriginal,

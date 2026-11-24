@@ -7,10 +7,17 @@ const reservationErrors = new Set([
   "UPLOAD_NOT_FOUND", "STORAGE_QUOTA_EXCEEDED", "GALLERY_ARCHIVED",
 ]);
 
-export function resolveOriginalStorageProvider(env = process.env) {
-  const provider = (env.CARTLIO_ORIGINAL_STORAGE_PROVIDER ?? "supabase").trim().toLowerCase();
+export function requestedOriginalStorageProvider(env = process.env) {
+  const provider = (env.QUADRICS_ORIGINAL_STORAGE_PROVIDER?.trim()
+    || env.CARTLIO_ORIGINAL_STORAGE_PROVIDER?.trim() || "supabase").toLowerCase();
   if (provider === "supabase") return provider;
   if (provider !== "r2") throw new Error("ORIGINAL_STORAGE_PROVIDER_INVALID");
+  return provider;
+}
+
+export function resolveOriginalStorageProvider(env = process.env) {
+  const provider = requestedOriginalStorageProvider(env);
+  if (provider === "supabase") return provider;
   if (!env.SUPABASE_SERVER_SECRET_KEY?.trim()) throw new Error("R2_UPLOAD_SERVER_NOT_CONFIGURED");
   createR2StorageClient(env);
   return provider;

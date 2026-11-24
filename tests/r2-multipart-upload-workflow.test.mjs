@@ -17,12 +17,13 @@ const session = {
   r2_multipart_started_at: new Date().toISOString(), r2_put_authorized_at: null,
 };
 
-function setup({ user = { id: actorId }, rpcErrors = {}, object = null } = {}) {
+function setup({ user = { id: actorId }, rpcErrors = {}, object = null, session: sessionOverride = session,
+  directCancellationState = "canceled" } = {}) {
   const calls = [];
   const query = {
     select() { return this; },
     eq() { return this; },
-    async maybeSingle() { calls.push("load-session"); return { data: session, error: null }; },
+    async maybeSingle() { calls.push("load-session"); return { data: sessionOverride, error: null }; },
   };
   const userClient = {
     auth: { async getUser() { calls.push("auth"); return { data: { user }, error: null }; } },
@@ -37,6 +38,7 @@ function setup({ user = { id: actorId }, rpcErrors = {}, object = null } = {}) {
         record_r2_multipart_upload_id: session,
         claim_r2_multipart_completion: { ...session, r2_multipart_state: "completing" },
         begin_r2_multipart_cancellation: { ...session, state: "canceling", r2_multipart_state: "canceling" },
+        begin_r2_direct_upload_cancellation: { ...sessionOverride, state: directCancellationState },
         finish_r2_multipart_cancellation: true,
       }[name];
       return { data, error: null };
@@ -97,9 +99,29 @@ test("multipart cancellation only finishes after the upload is closed and the ob
   const { workflow, calls } = setup();
   assert.equal(await workflow.cancel(scope), true);
   assert.deepEqual(calls.map(call => Array.isArray(call) ? call[0] : call), [
-    "auth", "begin_r2_multipart_cancellation", "abort-storage", "head-object", "finish_r2_multipart_cancellation",
+    "auth", "load-session", "begin_r2_multipart_cancellation", "abort-storage", "head-object", "finish_r2_multipart_cancellation",
   ]);
   const present = setup({ object: { etag: '"object"' } });
   assert.equal(await present.workflow.cancel(scope), false);
   assert.equal(present.calls.some(call => Array.isArray(call) && call[0] === "finish_r2_multipart_cancellation"), false);
+});
+
+test("direct cancellation frees only a reservation whose PUT URL was never issued", async () => {
+  const unissued = setup({ session: {
+    ...session, r2_multipart_state: null, r2_multipart_upload_id: null, r2_multipart_started_at: null,
+    r2_put_authorized_at: null,
+  } });
+  assert.equal(await unissued.workflow.cancel(scope), true);
+  assert.deepEqual(unissued.calls.map(call => Array.isArray(call) ? call[0] : call), [
+    "auth", "load-session", "begin_r2_direct_upload_cancellation",
+  ]);
+
+  const issued = setup({ session: {
+    ...session, r2_multipart_state: null, r2_multipart_upload_id: null, r2_multipart_started_at: null,
+    r2_put_authorized_at: new Date().toISOString(),
+  }, directCancellationState: "canceling" });
+  assert.equal(await issued.workflow.cancel(scope), false);
+  assert.deepEqual(issued.calls.map(call => Array.isArray(call) ? call[0] : call), [
+    "auth", "load-session", "begin_r2_direct_upload_cancellation",
+  ]);
 });

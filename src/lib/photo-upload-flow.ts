@@ -2,6 +2,7 @@ import { validPhotoSignature } from "./photo-validation";
 import { normalizedPhotoFilename, uploadError, type UploadSession } from "./upload-lifecycle";
 import type { createClient } from "./supabase/client";
 import { createPhotoUploadTransport } from "./supabase/photo-upload-transport";
+import { createR2PhotoUploadClient } from "../../scripts/lib/r2-photo-upload-client.mjs";
 
 function matchesReservation(session: UploadSession, file: File) {
   return file.size === session.byte_size && file.type === session.content_type &&
@@ -14,15 +15,29 @@ async function hasPhotoSignature(file: File) {
 
 export function createPhotoUploadFlow(supabase: ReturnType<typeof createClient>) {
   const transport = createPhotoUploadTransport(supabase);
+  const r2Transport = createR2PhotoUploadClient();
 
   return (tenantId: string, galleryId: string) => {
     const scope = (uploadId: string) => ({ p_tenant_id: tenantId, p_gallery_id: galleryId, p_upload_id: uploadId });
 
     function requireSupportedProvider(session: UploadSession) {
-      if (session.storage_provider !== "supabase") throw new Error(uploadError("UPLOAD_PROVIDER_UNSUPPORTED"));
+      if (session.storage_provider !== "supabase" && session.storage_provider !== "r2") {
+        throw new Error(uploadError("UPLOAD_PROVIDER_UNSUPPORTED"));
+      }
+    }
+
+    async function runR2(operation: () => Promise<void>) {
+      try { await operation(); }
+      catch (cause) {
+        throw new Error(uploadError(cause instanceof Error ? cause.message : ""));
+      }
     }
 
     async function complete(session: UploadSession) {
+      if (session.storage_provider === "r2") {
+        await runR2(() => r2Transport.resume({ ...session, tenant_id: tenantId, gallery_id: galleryId }));
+        return;
+      }
       const result = await supabase.rpc("complete_photo_upload", scope(session.id));
       if (result.error || result.data !== session.id) throw new Error(uploadError(result.error?.message ?? ""));
     }
@@ -59,12 +74,26 @@ export function createPhotoUploadFlow(supabase: ReturnType<typeof createClient>)
         const session = reserved as UploadSession;
         requireSupportedProvider(session);
         if (!matchesReservation(session, file)) throw new Error("O arquivo não corresponde à reserva deste envio.");
+        if (session.storage_provider === "r2") {
+          await runR2(() => r2Transport.send({ ...session, tenant_id: tenantId, gallery_id: galleryId }, file, onProgress));
+          return;
+        }
         await transport.send(session, file, onProgress);
         await complete(session);
       },
 
       async resume(session: UploadSession, file?: File, onProgress?: (sent: number, size: number) => void) {
         requireSupportedProvider(session);
+        if (session.storage_provider === "r2") {
+          if (file && !matchesReservation(session, file)) {
+            throw new Error("Selecione um arquivo com o mesmo nome, tamanho e tipo do envio pendente.");
+          }
+          if (file && !await hasPhotoSignature(file)) {
+            throw new Error("O conteúdo do arquivo não corresponde a uma imagem JPEG ou PNG.");
+          }
+          await runR2(() => r2Transport.resume({ ...session, tenant_id: tenantId, gallery_id: galleryId }, file, onProgress));
+          return;
+        }
         if (file) {
           if (!matchesReservation(session, file)) {
             throw new Error("Selecione um arquivo com o mesmo nome, tamanho e tipo do envio pendente.");
@@ -80,6 +109,10 @@ export function createPhotoUploadFlow(supabase: ReturnType<typeof createClient>)
 
       async cancel(session: UploadSession) {
         requireSupportedProvider(session);
+        if (session.storage_provider === "r2") {
+          await runR2(() => r2Transport.cancel({ ...session, tenant_id: tenantId, gallery_id: galleryId }));
+          return;
+        }
         const started = await supabase.rpc("begin_upload_cancellation", scope(session.id));
         if (started.error) throw new Error("Não foi possível descartar o envio. Tente novamente.");
         if (started.data === null) return;

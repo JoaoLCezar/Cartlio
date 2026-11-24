@@ -1,4 +1,4 @@
-import { reservePhotoUpload, resolveOriginalStorageProvider } from "./upload-reservations.mjs";
+import { reservePhotoUpload, requestedOriginalStorageProvider, resolveOriginalStorageProvider } from "./upload-reservations.mjs";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const maxRequestBytes = 8 * 1024;
@@ -64,7 +64,7 @@ export async function handlePhotoUploadReservation(request, {
   if (!validPayload(payload)) return response(400, { error: "UPLOAD_INVALID" });
 
   try {
-    if ((env.CARTLIO_ORIGINAL_STORAGE_PROVIDER ?? "supabase").trim().toLowerCase() === "r2") {
+    if (requestedOriginalStorageProvider(env) === "r2") {
       return response(503, { error: "UPLOAD_PROVIDER_UNSUPPORTED" });
     }
     const provider = resolveOriginalStorageProvider(env);
