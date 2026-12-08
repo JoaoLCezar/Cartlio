@@ -5,6 +5,8 @@ Este documento descreve os controles disponíveis no repositório e o que ainda 
 ## Controles implementados
 
 - `Dockerfile` tem um alvo `runner` para produção com saída standalone do Next.js, usuário sem privilégios e healthcheck de liveness. O alvo `development` mantém `npm run dev` e os workers locais; o Compose usa esse alvo.
+- `compose.production.yaml` limita CPU e memória separadamente para web, proxy e manutenção. Os padrões somam até 2 vCPUs e cerca de 3,1 GiB de memória, deixando margem para Ubuntu e Docker em uma VM de 4 GB; os limites podem ser ajustados no `.env.production.local` sem alterar o arquivo Compose. O driver de logs `local` limita cada container a três arquivos de 10 MB e comprime os arquivos rotacionados.
+- O container de manutenção define `MALLOC_ARENA_MAX=2` para reduzir fragmentação do alocador glibc durante o processamento de imagens; o worker continua isolado do container web.
 - O build de produção exige `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` como argumentos. São configurações públicas embutidas no JavaScript do navegador; não passe `SUPABASE_SERVER_SECRET_KEY` como argumento de build. Injete a chave privada somente em tempo de execução por um gerenciador de segredos.
 - O container verifica `/api/health` para liveness. O balanceador ou plataforma deve consultar `/api/ready` para verificar o banco e os quatro buckets privados.
 - O processo de produção valida `QUADRICS_APP_URL`, as chaves pública e privada do Supabase e o remetente SMTP antes de iniciar o servidor; URLs precisam usar HTTPS e o SMTP não pode desativar TLS.
@@ -60,7 +62,13 @@ Use um proxy reverso à frente do Next.js para terminar TLS, limitar o tamanho e
 
 ## Homologação na Azure
 
+Para a primeira instalação, 1 vCPU e 1 GB atende apenas testes curtos sem dados reais. O host também executa o worker Sharp, e builds locais e processamento de fotos podem ultrapassar essa memória. Antes do piloto, prefira 2 vCPUs e 4 GB, salvo se medições de carga completa validarem uma capacidade menor com folga. Uma mudança de tamanho reinicia a VM e pode exigir desalocação; confira a atribuição de IP estático antes de configurar DNS. As VMs B são econômicas e baseadas em créditos de CPU, então acompanhe créditos e carga sustentada.
+
+Os limites iniciais do Compose são 1 vCPU/2 GiB para o app, 0,25 vCPU/128 MiB para o proxy e 0,75 vCPU/1 GiB para manutenção. A soma dos limites de CPU não excede 2 vCPUs. Para uma VM menor, reduza os valores explicitamente e valide o fluxo completo; não trate os limites de container como substitutos de uma medição de carga.
+
 O arquivo `compose.production.yaml` prepara três serviços: Next.js na rede privada do Compose, Caddy nas portas 80 e 443 e um container de manutenção acionado pelo systemd. O Caddy usa HTTPS automático e grava o endereço do cliente em `X-Real-IP`. A configuração inicial pressupõe que o DNS aponta diretamente para a VM. Com o proxy da Cloudflare ativo, configure os proxies confiáveis e confirme que o IP do visitante chega ao aplicativo antes de habilitar a proteção por IP.
+
+No Supabase hospedado, aplique as migrações e provisione os buckets separadamente. A partir do repositório vinculado ao projeto de homologação, execute `npx supabase seed buckets --linked --project-ref <ref-homologacao>`. Revise os avisos sobre buckets existentes antes de confirmar. Confira que `gallery-originals`, `gallery-previews`, `gallery-thumbnails` e `gallery-brand-assets` aparecem como privados.
 
 Na VM Ubuntu, com Docker, Compose e os arquivos da versão em `/opt/quadrics`:
 
@@ -70,3 +78,16 @@ Na VM Ubuntu, com Docker, Compose e os arquivos da versão em `/opt/quadrics`:
 4. Confira `/api/ready`, os fluxos de autenticação e galeria, o portfólio publicado e a remoção de imagens após despublicação. Configure limites de requisições no ponto de entrada antes de expor o piloto e acompanhe o uso da VPS e das filas.
 
 A configuração está no repositório. A implantação depende dos acessos à Azure e ao Supabase, do domínio e dos segredos de homologação.
+
+### Teste privado na Azure
+
+`deploy/compose.azure-smoke.yaml` usa uma imagem `quadrics-web:azure-homologacao` compilada com a URL e a chave pública do Supabase de homologação. No servidor, coloque a chave de servidor na variável `SUPABASE_SERVER_SECRET_KEY` do arquivo `.env.azure.local`, ao lado do Compose, com permissão `600`. Inicie com `sudo docker compose -f compose.azure-smoke.yaml up -d`.
+
+No computador de teste, abra um túnel com `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:3300:127.0.0.1:3300 azureuser@IP_DA_VM` e acesse `http://127.0.0.1:3300/api/ready`. Espere HTTP 200 e os campos `database`, `storage` e `clientIp` com valor `ok`. Esse perfil valida a aplicação e o Supabase em uma porta local, com limite de 384 MiB.
+
+Para liberar o piloto, use o Compose de produção e percorra estas etapas com uma conta e fotos de teste:
+
+1. Confirme HTTPS, a URL de retorno no Supabase e a entrega dos e-mails de cadastro e recuperação. Confira também o envio das notificações de galeria pelo worker.
+2. Crie uma galeria, envie fotos de teste, aguarde as prévias, abra o link no celular, envie uma seleção e baixe os originais autorizados. Confira que a área do fotógrafo exige login.
+3. Confira a fila de manutenção, o consumo de memória e o comportamento da VM durante os horários do piloto. Configure alertas de indisponibilidade e falha do worker.
+4. Gere uma cópia criptografada fora da VPS e restaure-a em um ambiente isolado. Registre a data do ensaio antes de convidar fotógrafos.

@@ -12,6 +12,13 @@ services:
       QUADRICS_TRUSTED_CLIENT_IP_HEADER: x-real-ip
     restart: unless-stopped
     init: true
+    cpus: "${QUADRICS_WEB_CPUS:-1.0}"
+    mem_limit: ${QUADRICS_WEB_MEMORY_LIMIT:-2g}
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
   proxy:
     image: caddy:2-alpine
     environment:
@@ -19,6 +26,13 @@ services:
     depends_on:
       web:
         condition: service_healthy
+    cpus: "${QUADRICS_PROXY_CPUS:-0.25}"
+    mem_limit: ${QUADRICS_PROXY_MEMORY_LIMIT:-128m}
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "80:80"
       - "443:443"
@@ -34,6 +48,13 @@ services:
       target: maintenance
     env_file: .env.production.local
     init: true
+    cpus: "${QUADRICS_MAINTENANCE_CPUS:-0.75}"
+    mem_limit: ${QUADRICS_MAINTENANCE_MEMORY_LIMIT:-1g}
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   caddy_data:

@@ -95,6 +95,10 @@
 
 **Desenvolvimento local em 24/11/2026 — origem dos originais no worker.** A leitura foi isolada em `scripts/lib/original-photo-reader.mjs`: originais R2 passam pelo leitor verificado, registros legados continuam no Supabase e valores de provedor desconhecidos falham sem tentar acessar armazenamento. Divergências em objetos R2 seguem classificadas como foto inválida para que as prévias sejam removidas pelo worker. A revisão da integração também corrigiu a chamada do worker para usar a nova assinatura do leitor. Os três cenários têm testes próprios; bucket real não é necessário para validá-los. Passaram 229 testes unitários, build de produção, geração de tipos, TypeScript e `git diff --check`. ESLint terminou sem erros e manteve um aviso preexistente em `tests/restore-check.test.mjs`.
 
+**Auditoria local em 24/11/2026 — original órfão.** A auditoria somente de leitura confirmou 1 original sem referência, um PNG de 93 bytes criado em 22/10/2026, sem vínculo em `photos` ou `upload_sessions`. O modo de simulação da limpeza o listou como candidato; nenhum objeto foi removido. A remoção fica pendente de decisão, pois se trata de dado persistido no Supabase local.
+
+**Preparação local do R2 em 24/11/2026.** O gerador CORS agora oferece `--local`, que limita origem HTTP a `localhost:3000` para ensaios pelo navegador. A geração padrão ainda exige HTTPS. O bucket e o token S3 não foram criados, e o R2 continua bloqueado no banco. A capacidade recomendada para o piloto passa a ser 2 vCPUs/4 GB; 1 vCPU/1 GB fica restrito a testes curtos sem dados reais.
+
 **Validação local em 24/11/2026 — segunda rodada.** Passaram 677 verificações pgTAP em 21 arquivos, 223 testes unitários, geração de tipos, TypeScript e build de produção. O lint geral não encontrou erros; persistiu um aviso antigo em `tests/restore-check.test.mjs`. O lint SQL não encontrou erros e manteve quatro avisos existentes em funções sem relação com estas mudanças. O R2 segue desativado; não houve acesso a bucket ou credenciais R2.
 
 ## Entrega 3 — Integrar e validar o R2
@@ -114,18 +118,31 @@
   - [x] Preparar o transporte no cliente para multipart novo, inclusive arquivos pequenos, e retomada de reservas multipart ou PUT direto antigas.
   - [x] Manter o banco limitado a Supabase até a ativação planejada; a migration `20261228000100_keep_r2_disabled.sql` fecha o provedor após instalar as funções R2 preparatórias.
   - [x] Integrar reservas R2, operações assinadas e transporte à rota e ao cliente; a reserva permanece bloqueada até homologação real.
-  - [x] Gerar política CORS restrita à origem configurada. Aplicação ao bucket e validação no navegador seguem pendentes até existir domínio e bucket de homologação.
+  - [x] Gerar política CORS restrita à origem configurada. A política local aceita somente localhost e exige a flag `--local`; a aplicação ao bucket privado segue pendente e a política pública HTTPS depende do domínio.
+  - [x] Validar localmente a política CORS: quatro testes específicos passaram; a suíte unitária passou com 230 testes, geração de tipos, TypeScript e build de produção. ESLint sem erros, com um aviso preexistente em `tests/restore-check.test.mjs`. O teste real continua pendente de bucket e credenciais.
 - [ ] Com os dois provedores, validar envio pequeno, retomada, confirmação repetida, arquivo divergente, expiração e descarte. Exercitar processamento, miniaturas, download, ZIP com objetos dos dois provedores, exclusão e restauração.
 - [ ] Antes de decidir sobre arquivos existentes, inventariar o volume e a origem. Se forem copiados, preservar as chaves, verificar quantidade, integridade e leitura no destino e só então atualizar as referências. Manter as cópias de origem durante o período de observação.
 - [ ] Ensaiar a volta do padrão de novos envios ao Supabase. Sessões em andamento e arquivos já gravados no R2 devem continuar acessíveis pelo provedor registrado.
 
+**Ensaio com o bucket privado de homologação.** O cliente do projeto autenticou e listou o bucket. Com dados sintéticos, iniciou um envio, enviou uma parte de 8 MiB por URL assinada, listou a parte para simular a retomada, enviou a parte final e concluiu com escrita condicional. O teste conferiu o ETag nos metadados e comparou todos os bytes do download. Um segundo envio foi cancelado depois da primeira parte e o encerramento foi confirmado. Os objetos de teste foram removidos e sua ausência foi verificada. Ainda faltam CORS no bucket, ensaio no navegador com as rotas e o banco, e backup e restauração com os dois provedores. Os envios normais seguem no Supabase.
+
 **Concluída quando:** o R2 funciona para originais novos em homologação, o acervo anterior continua acessível e o caminho de retorno foi ensaiado.
+
+**Rodada ampliada em 28/11/2026.** Passaram 230 testes unitários, 677 verificações SQL, TypeScript e o build de produção. O ESLint registrou um aviso preexistente. No navegador com Supabase, 10 dos 11 cenários passaram na primeira execução. O cenário de retomada passou isoladamente após atualizar a expectativa para incluir o resumo da reconciliação R2. A imagem Docker de manutenção foi construída e rodou em simulação sem rede. No R2 real, um PNG sintético enviado em uma parte gerou derivados WebP. O ensaio também conferiu expiração, partes incompletas, metadados divergentes e proteção contra sobrescrita. A limpeza deixou o bucket vazio. A auditoria combinada encontrou um original órfão já conhecido no Supabase local. A verificação CORS com URL assinada recebeu HTTP 403 para `http://localhost:3000`, e o envio direto pelo navegador segue pendente.
 
 ## Entrega 4 — Homologar na Azure
 
+**Ensaio de restauração local em 28/11/2026.** Um backup criptografado foi verificado e restaurado em um Supabase descartável. A conferência cobriu 42 tabelas, 7 objetos, sessão de membro, workspace, galeria, download de original e prévia. A instância temporária foi removida. O backup não continha objetos R2 porque a base local não tem originais registrados nesse provedor.
+
 **Pode começar junto da Entrega 1.** A validação final do MVP usa a Entrega 3.
 
-**Capacidade da VPS em aberto.** Comparar 1 vCPU e 1 GB com 2 vCPUs e 4 GB depois de medir o fluxo do piloto. O dimensionamento não impede as entregas locais.
+**Capacidade inicial recomendada.** 1 vCPU e 1 GB serve para instalação e testes curtos, sem dados reais, mas não é recomendada para o piloto com processamento de imagens. A VPS roda Next.js, Caddy, Docker e o worker Sharp; build e processamento podem ultrapassar a memória disponível. Planejar 2 vCPUs e 4 GB antes de convidar fotógrafos, ou só escolher uma capacidade menor após medições com o fluxo completo e margem de memória. Redimensionar causa reinício e pode exigir desalocação; garantir IP público estático para DNS.
+
+- [x] Definir limites configuráveis de CPU e memória por container para web, proxy e manutenção. Os padrões alocam no máximo 2 vCPUs e cerca de 3,1 GiB de memória, com margem para o sistema em uma VM de 4 GB.
+- [x] Limitar o crescimento dos logs de web, proxy e manutenção para evitar que preencham o disco da VPS.
+- [x] Configurar o alocador glibc do worker de imagens para reduzir fragmentação de memória no container de manutenção.
+
+**Validação local em 27/11/2026 — limites dos containers e logs.** `docker compose config` com o perfil de manutenção confirmou os limites padrão e uma segunda configuração personalizada; o total padrão é 2 vCPUs e 3,125 GiB de memória. Também confirmou o driver `local`, com rotação de três arquivos de 10 MB nos três serviços. A configuração foi analisada sem iniciar containers ou acessar serviços.
 
 - [ ] Resolver o acesso administrativo à VPS, definir hostname e preparar Supabase de homologação separado dos dados reais. Configurar DNS, HTTPS, URLs de autenticação, SMTP e segredos.
 - [ ] Subir o servidor e a manutenção com `compose.production.yaml` e os arquivos em `deploy/`. Aplicar migrações, confirmar `/api/ready` e acompanhar as filas e o consumo de memória e CPU.

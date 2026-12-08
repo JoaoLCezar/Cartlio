@@ -1,6 +1,6 @@
 const requiredHeaders = ["content-length", "content-type", "if-none-match", "x-amz-meta-write-id"];
 
-export function createR2CorsPolicy(appUrl) {
+export function createR2CorsPolicy(appUrl, { allowLocalhost = false } = {}) {
   let url;
   try {
     url = new URL(appUrl);
@@ -8,7 +8,9 @@ export function createR2CorsPolicy(appUrl) {
     throw new Error("R2_CORS_APP_ORIGIN_INVALID");
   }
 
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash
+  const loopbackHttp = allowLocalhost && url.protocol === "http:"
+    && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if ((url.protocol !== "https:" && !loopbackHttp) || url.username || url.password || url.search || url.hash
     || (url.pathname !== "/" && url.pathname !== "") || url.origin === "null"
     || url.hostname.includes("*")) {
     throw new Error("R2_CORS_APP_ORIGIN_INVALID");

@@ -1,0 +1,22 @@
+services:
+  web:
+    image: quadrics-web:azure-homologacao
+    # Private smoke test for the build and Supabase. Use the production
+    # Compose file and its HTTPS/SMTP preflight for a public deployment.
+    command: ["node", "server.js"]
+    env_file: .env.azure.local
+    environment:
+      QUADRICS_APP_URL: http://127.0.0.1:3300
+      QUADRICS_TRUSTED_CLIENT_IP_HEADER: x-forwarded-for
+      QUADRICS_ORIGINAL_STORAGE_PROVIDER: supabase
+    ports:
+      - "127.0.0.1:3300:3000"
+    cpus: "1.0"
+    mem_limit: 384m
+    init: true
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"

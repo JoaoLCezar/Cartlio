@@ -26,7 +26,8 @@ EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
 FROM base AS maintenance
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    MALLOC_ARENA_MAX=2
 COPY package.json package-lock.json ./
 COPY scripts/package.json ./scripts/package.json
 RUN npm ci --workspace=scripts --include-workspace-root=false --omit=dev --no-audit --no-fund
