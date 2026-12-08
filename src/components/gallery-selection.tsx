@@ -302,10 +302,10 @@ export function GallerySelection({ token, photos: initialPhotos, photoCount, sel
         {isDelivery && <p className="gallery-selection-intro delivery-intro">{downloadsEnabled ? "Todas as fotos prontas estão disponíveis para visualização e download dos originais." : "Todas as fotos prontas estão disponíveis para visualização. O fotógrafo desativou os downloads dos originais."}</p>}
         {!isDelivery && <p className="gallery-selection-intro">{submitted ? "Sua seleção foi enviada e está fechada para alterações." : `Marque até ${selectionLimit} ${selectionLimit === 1 ? "foto" : "fotos"}. Suas escolhas são salvas neste link e podem ser revisadas antes do envio.`}</p>}
       </div>
-      <div className="flex flex-col items-end gap-3 text-right">
+      <div className="gallery-selection-actions">
         <p className="gallery-selection-intro">{isDelivery ? photoSearch.trim() ? `${matchingPhotoCount} resultados` : `${photoCount} fotos prontas` : `${selectedIds.size} de ${selectionLimit} escolhidas`}</p>
         {downloadsEnabled && (isDelivery || submitted) && (isDelivery ? photoCount > 0 : selectedIds.size > 0) && <a
-          className="button-secondary"
+          className="button"
           href={`/g/${token}/download/zip`}
         >{isDelivery ? "Baixar todas em ZIP" : "Baixar seleção em ZIP"}</a>}
       </div>
