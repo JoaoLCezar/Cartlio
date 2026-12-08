@@ -20,3 +20,19 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # One-shot worker (previews, uploads, notifications). Run it from a systemd
+  # timer or by hand: docker compose --profile maintenance run --rm maintenance
+  # Limits fit the 1 GiB homologation VM; raise them together with the VM size.
+  maintenance:
+    profiles: [maintenance]
+    image: quadrics-maintenance:azure-homologacao
+    env_file: .env.azure.local
+    init: true
+    cpus: "0.75"
+    mem_limit: 450m
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
