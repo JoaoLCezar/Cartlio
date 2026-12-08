@@ -1,5 +1,5 @@
 import { maintenanceClient } from "./lib/maintenance-client.mjs";
-import { inputLimit, InvalidPhotoError, renderWatermarkedImages } from "./lib/image-processing.mjs";
+import { inputLimit, InvalidPhotoError, publicWatermarkLabel, renderWatermarkedImages } from "./lib/image-processing.mjs";
 import { createOriginalPhotoReader } from "./lib/original-photo-reader.mjs";
 
 const args = process.argv.slice(2);
@@ -49,9 +49,9 @@ try {
     try {
       const bytes = await readOriginalBytes(photo);
       if (bytes.length !== photo.byte_size || bytes.length > inputLimit) throw new InvalidPhotoError("Tamanho inválido.");
-      const workspace = await client.from("tenants").select("name").eq("id", photo.tenant_id).maybeSingle();
-      if (workspace.error || !workspace.data?.name) throw new Error("Workspace unavailable.");
-      const rendered = await renderWatermarkedImages(bytes, photo.content_type, workspace.data.name);
+      const workspace = await client.from("tenants").select("public_brand_name").eq("id", photo.tenant_id).maybeSingle();
+      if (workspace.error || !workspace.data) throw new Error("Workspace unavailable.");
+      const rendered = await renderWatermarkedImages(bytes, photo.content_type, publicWatermarkLabel(workspace.data.public_brand_name));
       for (const [bucket, body] of [["gallery-previews", rendered.preview], ["gallery-thumbnails", rendered.thumbnail]]) {
         const uploaded = await client.storage.from(bucket).upload(path, body, {
           contentType: "image/webp", cacheControl: "3600", upsert: true,

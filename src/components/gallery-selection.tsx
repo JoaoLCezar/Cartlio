@@ -184,11 +184,11 @@ export function GallerySelection({ token, photos: initialPhotos, photoCount, sel
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "toggle", photoId: photo.id, selected }),
       });
-      const result = await response.json() as { count?: number; error?: string; retryAfter?: number };
+      const result = await response.json() as { count?: number; error?: string; code?: string; retryAfter?: number };
       if (response.status === 429) throw new Error(selectionRateLimitMessage(result.retryAfter));
-      if (!response.ok) throw new Error(result.error?.includes("SELECTION_SUBMITTED")
+      if (!response.ok) throw new Error(result.code === "SELECTION_SUBMITTED"
         ? "Esta seleção já foi enviada. Atualize a página."
-        : result.error?.includes("SELECTION_LIMIT") ? `Este link permite escolher até ${selectionLimit} ${selectionLimit === 1 ? "foto" : "fotos"}.`
+        : result.code === "SELECTION_LIMIT" ? `Este link permite escolher até ${selectionLimit} ${selectionLimit === 1 ? "foto" : "fotos"}.`
           : result.error ?? "Não foi possível salvar a escolha. Atualize a página e tente novamente.");
       if (typeof result.count !== "number") throw new Error("Acesso negado. Reabra o link e informe o PIN.");
       setSelectedIds(current => {

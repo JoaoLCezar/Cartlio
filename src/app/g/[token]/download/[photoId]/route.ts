@@ -18,7 +18,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     return new Response(null, { status: 404, headers: noStore });
   }
 
-  const supabase = shareStorageClient();
+  let supabase: ReturnType<typeof shareStorageClient>;
+  try {
+    supabase = shareStorageClient();
+  } catch {
+    return new Response(null, { status: 503, headers: { ...noStore, "Retry-After": "30" } });
+  }
   const authorized = await supabase.rpc("authorize_gallery_download", {
     p_token: token, p_photo_id: photoId, p_access_token: await galleryPinSession(token),
   });
