@@ -13,22 +13,30 @@ const noStore = {
   Vary: "Cookie",
 };
 
+// The link opens in a new tab, so an empty body would look like a broken page.
+function unavailable(status: 404 | 500) {
+  return new Response("O arquivo original não está disponível no momento.", {
+    status,
+    headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string; galleryId: string; photoId: string }> },
 ) {
   const { id: tenantId, galleryId, photoId } = await params;
-  if (![tenantId, galleryId, photoId].every(isUuid)) return new Response(null, { status: 404, headers: noStore });
+  if (![tenantId, galleryId, photoId].every(isUuid)) return unavailable(404);
 
   const { supabase } = await requireWorkspace(tenantId);
   const { data, error } = await supabase.from("photos")
     .select("id, tenant_id, gallery_id, object_path, original_filename, content_type, byte_size, storage_provider, storage_etag")
     .eq("tenant_id", tenantId).eq("gallery_id", galleryId).eq("id", photoId)
     .is("deletion_requested_at", null).maybeSingle();
-  if (error) return new Response(null, { status: 500, headers: noStore });
-  if (!data) return new Response(null, { status: 404, headers: noStore });
+  if (error) return unavailable(500);
+  if (!data) return unavailable(404);
   const provider = photoOriginalProvider(data);
-  if (!provider) return new Response(null, { status: 404, headers: noStore });
+  if (!provider) return unavailable(404);
 
   const file = parseAuthorizedOriginal({
     tenant_id: data.tenant_id,
@@ -41,7 +49,7 @@ export async function GET(
     storage_provider: data.storage_provider,
     storage_etag: data.storage_etag,
   });
-  if (!file || file.provider !== provider) return new Response(null, { status: 404, headers: noStore });
+  if (!file || file.provider !== provider) return unavailable(404);
 
   if (file.provider === "r2") {
     try {
@@ -53,11 +61,11 @@ export async function GET(
         "Content-Disposition": originalAttachmentHeader(file.filename, file.original.content_type),
       } });
     } catch {
-      return new Response(null, { status: 404, headers: noStore });
+      return unavailable(404);
     }
   }
 
   const url = await createMediaReader(supabase).signSupabaseOriginal(file.path, 60, file.filename);
-  if (!url) return new Response(null, { status: 404, headers: noStore });
+  if (!url) return unavailable(404);
   return new Response(null, { status: 302, headers: { ...noStore, Location: url } });
 }

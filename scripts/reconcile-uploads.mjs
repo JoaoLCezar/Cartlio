@@ -39,7 +39,7 @@ try {
   let r2 = null;
   try {
     r2 = await reconcileR2MultipartUploads(client, { tenantId: tenantId ?? null });
-    failed += r2.multipart?.failed ?? 0;
+    failed += (r2.multipart?.failed ?? 0) + (r2.direct?.failed ?? 0);
   } catch {
     failed += 1;
   }

@@ -139,6 +139,7 @@ test("recovers uploads, serializes quota reservations, and cleans only expired s
     const emptyR2Summary = {
       examined: 0, cleaned: 0, held: 0,
       multipart: { examined: 0, cleaned: 0, failed: 0, held: 0 },
+      direct: { examined: 0, cleaned: 0, failed: 0, held: 0 },
     };
     expect(reconcile()).toEqual({ examined: 2, cleaned: 2, failed: 0, r2: emptyR2Summary });
     expect(reconcile()).toEqual({ examined: 0, cleaned: 0, failed: 0, r2: emptyR2Summary });
