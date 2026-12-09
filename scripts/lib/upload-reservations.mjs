@@ -23,9 +23,15 @@ export function resolveOriginalStorageProvider(env = process.env) {
   return provider;
 }
 
+// Count code points, like the client normalizer and SQL char_length do.
+function validFilenameLength(filename) {
+  const length = Array.from(filename.trim()).length;
+  return length >= 1 && length <= 255;
+}
+
 function validateReservation(input) {
   if (!input || ![input.tenantId, input.galleryId, input.uploadId].every(value => typeof value === "string" && uuid.test(value))
-    || typeof input.filename !== "string" || input.filename.trim().length < 1 || input.filename.trim().length > 255
+    || typeof input.filename !== "string" || !validFilenameLength(input.filename)
     || !["image/jpeg", "image/png"].includes(input.contentType)
     || !Number.isSafeInteger(input.byteSize) || input.byteSize < 1 || input.byteSize > maxPhotoBytes) {
     throw new Error("UPLOAD_INVALID");

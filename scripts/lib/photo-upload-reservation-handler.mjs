@@ -9,10 +9,16 @@ function response(status, body) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+// Count code points, like the client normalizer and SQL char_length do.
+function validFilename(filename) {
+  const length = Array.from(filename.trim()).length;
+  return length > 0 && length <= 255;
+}
+
 function validPayload(value) {
   return value && typeof value === "object" && !Array.isArray(value)
     && [value.tenantId, value.galleryId, value.uploadId].every(item => typeof item === "string" && uuid.test(item))
-    && typeof value.filename === "string" && value.filename.trim().length > 0 && value.filename.trim().length <= 255
+    && typeof value.filename === "string" && validFilename(value.filename)
     && ["image/jpeg", "image/png"].includes(value.contentType)
     && Number.isSafeInteger(value.byteSize) && value.byteSize > 0 && value.byteSize <= maxPhotoBytes;
 }

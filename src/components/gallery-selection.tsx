@@ -217,8 +217,14 @@ export function GallerySelection({ token, photos: initialPhotos, photoCount, sel
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "submit", clientName: name.trim() }),
       });
-      const result = await response.json() as { submitted?: boolean; error?: string; retryAfter?: number };
+      const result = await response.json() as { submitted?: boolean; error?: string; code?: string; retryAfter?: number };
       if (response.status === 429) throw new Error(selectionRateLimitMessage(result.retryAfter));
+      if (result.code === "SELECTION_SUBMITTED") {
+        setSubmitted(true);
+        setMessage("Esta seleção já foi enviada. O fotógrafo já pode conferir suas escolhas.");
+        router.refresh();
+        return;
+      }
       if (!response.ok) throw new Error(result.error ?? "Não foi possível enviar a seleção.");
       if (result.submitted !== true) throw new Error("Uma foto escolhida deixou de estar disponível ou o acesso expirou. Atualize a página e revise a seleção.");
       setSubmitted(true);

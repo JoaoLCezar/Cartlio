@@ -87,3 +87,16 @@ test("reservation handler hides unexpected database errors and preserves safe qu
     assert.deepEqual(result.body, { error: expected });
   }
 });
+
+test("reservation handler measures filename length in code points, matching the client and the database", async () => {
+  const emojiName = `${"😀".repeat(150)}.png`;
+  const accepted = dependencies();
+  const ok = await readResponse(await handlePhotoUploadReservation(request({ ...input, filename: emojiName }), accepted));
+  assert.equal(ok.status, 201);
+  assert.equal(accepted.calls[1][1].p_filename, emojiName);
+
+  const tooLong = dependencies();
+  const rejected = await readResponse(await handlePhotoUploadReservation(request({ ...input, filename: "😀".repeat(256) }), tooLong));
+  assert.deepEqual(rejected, { status: 400, body: { error: "UPLOAD_INVALID" } });
+  assert.equal(tooLong.calls.some(call => Array.isArray(call) && call[0] === "reserve_photo_upload"), false);
+});

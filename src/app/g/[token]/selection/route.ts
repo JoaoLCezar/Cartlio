@@ -110,11 +110,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       if (rateLimited) return rateLimited;
       const message = result.error.message;
       const status = message.includes("SELECTION_SUBMITTED") || message.includes("SELECTION_MODE_DISABLED") ? 409 : 400;
+      const alreadySubmitted = message.includes("SELECTION_SUBMITTED");
       const error = message.includes("CLIENT_NAME_INVALID") ? "Informe seu nome (de 2 a 80 caracteres)."
-        : message.includes("SELECTION_MODE_DISABLED") ? "Este link não aceita seleções."
-          : message.includes("SHARE_INACTIVE") ? "Este link não está mais disponível."
-            : "Não foi possível enviar a seleção. Atualize a página e tente novamente.";
-      return NextResponse.json({ error }, { status });
+        : alreadySubmitted ? "Esta seleção já foi enviada e não aceita alterações."
+          : message.includes("SELECTION_MODE_DISABLED") ? "Este link não aceita seleções."
+            : message.includes("SHARE_INACTIVE") ? "Este link não está mais disponível."
+              : "Não foi possível enviar a seleção. Atualize a página e tente novamente.";
+      return NextResponse.json(alreadySubmitted ? { error, code: "SELECTION_SUBMITTED" } : { error }, { status });
     }
     if (result.data === false) return NextResponse.json({ submitted: false });
     if (result.data !== true) return NextResponse.json({ error: "Não foi possível enviar a seleção." }, { status: 400 });
