@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
-import { renderWatermarkedImages, watermarkSvg } from "../scripts/lib/image-processing.mjs";
+import { publicWatermarkLabel, renderWatermarkedImages, watermarkSvg } from "../scripts/lib/image-processing.mjs";
 
 test("preview and thumbnail derivatives include an escaped workspace watermark", async () => {
   const source = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#777777" } }).png().toBuffer();
@@ -17,4 +17,11 @@ test("preview and thumbnail derivatives include an escaped workspace watermark",
   assert.ok(changedThumbnailPixels > 100, "thumbnail contains visible watermark marks");
   assert.deepEqual([rendered.width, rendered.height], [900, 600]);
   assert.match(watermarkSvg("Luz & <Afeto>", 100, 80).toString(), /Luz &amp; &lt;Afeto&gt;/);
+});
+
+test("watermark uses the public brand and never an empty or private fallback", () => {
+  assert.equal(publicWatermarkLabel("  Aurora Fotografia "), "Aurora Fotografia");
+  assert.equal(publicWatermarkLabel(null), "Quadrics");
+  assert.equal(publicWatermarkLabel("   "), "Quadrics");
+  assert.equal(publicWatermarkLabel(undefined), "Quadrics");
 });

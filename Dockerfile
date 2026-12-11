@@ -26,7 +26,13 @@ EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
 FROM base AS maintenance
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    MALLOC_ARENA_MAX=2
+# The watermark is SVG text rasterized by sharp/librsvg; without a system font
+# every glyph renders as an empty box.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+  && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 COPY scripts/package.json ./scripts/package.json
 RUN npm ci --workspace=scripts --include-workspace-root=false --omit=dev --no-audit --no-fund

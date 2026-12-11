@@ -56,8 +56,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       const rateLimited = selectionRateLimitResponse(result.error);
       if (rateLimited) return rateLimited;
       const message = result.error.message;
-      const status = message.includes("SELECTION_LIMIT") ? 422 : message.includes("SELECTION_SUBMITTED") ? 409 : 400;
-      return NextResponse.json({ error: message }, { status });
+      const status = message.includes("SELECTION_LIMIT") ? 422 : message.includes("SELECTION_SUBMITTED") ? 409
+        : message.includes("SELECTION_MODE_DISABLED") ? 409 : 400;
+      const error = message.includes("SELECTION_LIMIT") ? "Você atingiu o limite de fotos deste link."
+        : message.includes("SELECTION_SUBMITTED") ? "Esta seleção já foi enviada e não aceita alterações."
+          : message.includes("SELECTION_MODE_DISABLED") ? "Este link não aceita seleções."
+            : message.includes("PHOTO_NOT_SELECTABLE") ? "Esta foto não está mais disponível. Atualize a página."
+              : message.includes("SHARE_INACTIVE") ? "Este link não está mais disponível."
+                : "Não foi possível salvar a seleção. Atualize a página e tente novamente.";
+      const code = message.includes("SELECTION_LIMIT") ? "SELECTION_LIMIT" : message.includes("SELECTION_SUBMITTED") ? "SELECTION_SUBMITTED" : undefined;
+      return NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
     }
     if (typeof result.data !== "number" || result.data < 0) return NextResponse.json({ error: "Acesso protegido. Atualize a galeria e informe o PIN novamente." }, { status: 401 });
     return NextResponse.json({ count: result.data });
@@ -100,7 +108,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     if (result.error) {
       const rateLimited = selectionRateLimitResponse(result.error);
       if (rateLimited) return rateLimited;
-      return NextResponse.json({ error: result.error.message }, { status: 400 });
+      const message = result.error.message;
+      const status = message.includes("SELECTION_SUBMITTED") || message.includes("SELECTION_MODE_DISABLED") ? 409 : 400;
+      const alreadySubmitted = message.includes("SELECTION_SUBMITTED");
+      const error = message.includes("CLIENT_NAME_INVALID") ? "Informe seu nome (de 2 a 80 caracteres)."
+        : alreadySubmitted ? "Esta seleção já foi enviada e não aceita alterações."
+          : message.includes("SELECTION_MODE_DISABLED") ? "Este link não aceita seleções."
+            : message.includes("SHARE_INACTIVE") ? "Este link não está mais disponível."
+              : "Não foi possível enviar a seleção. Atualize a página e tente novamente.";
+      return NextResponse.json(alreadySubmitted ? { error, code: "SELECTION_SUBMITTED" } : { error }, { status });
     }
     if (result.data === false) return NextResponse.json({ submitted: false });
     if (result.data !== true) return NextResponse.json({ error: "Não foi possível enviar a seleção." }, { status: 400 });

@@ -136,8 +136,13 @@ test("recovers uploads, serializes quota reservations, and cleans only expired s
     expect((await member.storage.from("gallery-originals").upload(expired.data.object_path, buffer, { contentType: "image/png" })).error).toBeNull();
     expect((await admin.from("upload_sessions").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).in("id", [empty.data.id, expired.data.id])).error).toBeNull();
     const reconcile = () => JSON.parse(execFileSync(process.execPath, ["scripts/reconcile-uploads.mjs", "--local", "--tenant", tenantId!], { encoding: "utf8" }));
-    expect(reconcile()).toEqual({ examined: 2, cleaned: 2, failed: 0 });
-    expect(reconcile()).toEqual({ examined: 0, cleaned: 0, failed: 0 });
+    const emptyR2Summary = {
+      examined: 0, cleaned: 0, held: 0,
+      multipart: { examined: 0, cleaned: 0, failed: 0, held: 0 },
+      direct: { examined: 0, cleaned: 0, failed: 0, held: 0 },
+    };
+    expect(reconcile()).toEqual({ examined: 2, cleaned: 2, failed: 0, r2: emptyR2Summary });
+    expect(reconcile()).toEqual({ examined: 0, cleaned: 0, failed: 0, r2: emptyR2Summary });
     expect((await admin.storage.from("gallery-originals").download(expired.data.object_path)).error).not.toBeNull();
     expect(await usage()).toMatchObject({ used_bytes: buffer.length * 2, reserved_bytes: slotBytes });
     expect((await member.rpc("complete_photo_upload", scope(expired.data.id))).error?.message).toContain("UPLOAD_CLOSED");

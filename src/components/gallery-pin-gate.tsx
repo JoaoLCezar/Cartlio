@@ -29,13 +29,13 @@ export function GalleryPinGate({ token }: { token: string }) {
     } finally { setBusy(false); }
   }
 
-  return <section className="panel mx-auto mt-12 w-full max-w-md space-y-4" aria-labelledby="gallery-pin-heading">
-    <div><p className="eyebrow">Acesso protegido</p><h1 id="gallery-pin-heading" className="mt-2 text-2xl font-semibold">Digite o PIN da galeria</h1></div>
-    <p className="text-sm text-stone-300">Peça o código de acesso à pessoa que compartilhou este link.</p>
+  return <section className="panel gallery-pin-card" aria-labelledby="gallery-pin-heading">
+    <h1 id="gallery-pin-heading">Digite o PIN da galeria</h1>
+    <p>Use o código que você recebeu de quem compartilhou a galeria.</p>
     <form className="space-y-4" onSubmit={unlock}>
       <label className="field">PIN<input type="password" value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, "").slice(0, 12))}
         inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={12} required disabled={busy} /></label>
-      <button type="submit" className="button" disabled={busy || pin.length < 6}>{busy ? "Verificando…" : "Abrir galeria"}</button>
+      <button type="submit" className="button w-full" disabled={busy || pin.length < 6}>{busy ? "Verificando…" : "Abrir galeria"}</button>
     </form>
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
   </section>;

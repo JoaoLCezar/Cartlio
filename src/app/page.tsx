@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import heroPhoto from "./homepage-photo.webp";
 
 export const dynamic = "force-dynamic";
 
@@ -8,54 +10,45 @@ export default function HomePage() {
       <div className="homepage-inner">
         <header className="homepage-header">
           <Link href="/" className="brand-wordmark" aria-label="Quadrics, início">quadrics<span>.</span></Link>
-          <Link href="/login">Entrar na sua conta <span aria-hidden="true">↗</span></Link>
+          <Link href="/login" className="homepage-signin">Entrar <span aria-hidden="true">↗</span></Link>
         </header>
 
         <section className="homepage-hero">
           <div className="homepage-copy">
-            <p className="eyebrow">Um novo jeito de entregar</p>
-            <h1 className="homepage-title">Suas histórias merecem ser <em>vividas de novo.</em></h1>
+            <p className="eyebrow">Galerias para fotógrafos</p>
+            <h1 className="homepage-title">Cada ensaio, <em>uma história</em> para guardar.</h1>
             <p className="homepage-description">
-              Um espaço bonito e simples para organizar seus ensaios, compartilhar galerias privadas e escolher entre receber uma seleção do cliente ou entregar todas as fotos.
+              Organize seus ensaios e entregue suas fotos em galerias privadas que seus clientes podem abrir, explorar e baixar pelo celular.
             </p>
             <div className="homepage-actions">
               <Link href="/cadastro" className="button">Criar minha conta <span aria-hidden="true">↗</span></Link>
-              <Link href="/login" className="button-secondary">Já tenho uma conta</Link>
+              <a href="#como-funciona" className="homepage-more">Como funciona <span aria-hidden="true">↓</span></a>
             </div>
-            <p className="homepage-note">Feito para fotógrafos que cuidam de cada detalhe.</p>
           </div>
 
-          <div className="hero-art" aria-label="Prévia artística de uma galeria de fotografia" role="img">
-            <div className="hero-art-backdrop" />
-            <div className="hero-frame" />
-            <div className="hero-caption">
-              <span>Galeria de exemplo</span>
-              <strong>Um dia para guardar</strong>
-            </div>
-          </div>
+          <figure className="hero-art">
+            <Image src={heroPhoto} alt="Casal caminhando de mãos dadas em um campo ao fim da tarde" fill preload unoptimized sizes="(max-width: 800px) 100vw, 50vw" />
+            <figcaption className="hero-caption"><span>Galeria de exemplo</span><strong>Um dia para guardar</strong></figcaption>
+          </figure>
         </section>
 
-        <section className="homepage-proof" aria-label="O que você pode fazer no Quadrics">
+        <section id="como-funciona" className="homepage-proof" aria-label="Como funciona o Quadrics">
           <article>
-            <small>01 — ORGANIZE</small>
-            <h2>Clientes e galerias, juntos</h2>
-            <p>Encontre cada trabalho com facilidade e mantenha tudo em ordem.</p>
+            <h2>Organize seus ensaios</h2>
+            <p>Reúna clientes, trabalhos e fotos no mesmo lugar.</p>
           </article>
           <article>
-            <small>02 — APRESENTE</small>
-            <h2>Uma entrega à altura</h2>
-            <p>Compartilhe uma experiência clara e acolhedora com seus clientes.</p>
+            <h2>Compartilhe em um link</h2>
+            <p>Seus clientes abrem a galeria pelo celular, sem precisar criar conta.</p>
           </article>
           <article>
-            <small>03 — ENTREGUE</small>
-            <h2>Você escolhe como entregar</h2>
-            <p>Peça ao cliente que selecione as fotos ou disponibilize a galeria completa em um só link.</p>
+            <h2>Entregue do seu jeito</h2>
+            <p>Receba a seleção do cliente ou libere todas as fotos para download.</p>
           </article>
         </section>
 
         <footer className="homepage-footer">
           <span>© {new Date().getFullYear()} Quadrics</span>
-          <span>Fotografias bem cuidadas, do começo ao fim.</span>
         </footer>
       </div>
     </main>

@@ -126,7 +126,7 @@ export default async function SharedGalleryPage({ params }: { params: Promise<{ 
   if (error) throw new Error("Não foi possível abrir a galeria.");
   if (!gallery) notFound();
   if (gallery.pin_required) return <main className="gallery-public-shell">
-    <div className="gallery-public-brand"><span className="brand-wordmark">quadrics<span>.</span></span><span className="gallery-public-brand-note">Uma galeria preparada para você</span></div>
+    <div className="gallery-public-brand"><span className="brand-wordmark">quadrics<span>.</span></span><span className="gallery-public-brand-note">Galeria privada</span></div>
     <GalleryPinGate token={token} />
   </main>;
   const hasBrandLogo = await getSharedBrandLogoStatus(token, await galleryPinSession(token));
@@ -135,9 +135,9 @@ export default async function SharedGalleryPage({ params }: { params: Promise<{ 
       {hasBrandLogo
         ? <Image className="gallery-brand-mark" src={"/g/" + token + "/brand-logo"} alt={"Logo de " + gallery.brand_name} width={160} height={80} unoptimized />
         : <span className="gallery-public-studio" style={{ backgroundColor: gallery.brand_color, color: contrastTextColor(gallery.brand_color) }}>{gallery.brand_name}</span>}
-      <span className="gallery-public-brand-note">Uma galeria preparada para você</span>
+      <span className="gallery-public-brand-note">Galeria privada</span>
     </div>
-    <header className="gallery-cover">
+    <header className={gallery.cover_photo_id ? "gallery-cover" : "gallery-cover gallery-cover-empty"}>
       {gallery.cover_photo_id && <Image
         className="gallery-cover-image"
         src={`/g/${token}/image/${gallery.cover_photo_id}?size=preview`}
@@ -149,7 +149,7 @@ export default async function SharedGalleryPage({ params }: { params: Promise<{ 
       />}
       <div className="gallery-cover-shade" aria-hidden="true" />
       <div className="gallery-cover-content">
-        <p className="gallery-cover-kicker">Galeria privada · {gallery.photo_count} {gallery.photo_count === 1 ? "foto" : "fotos"}</p>
+        <p className="gallery-cover-kicker">{gallery.photo_count} {gallery.photo_count === 1 ? "foto" : "fotos"}</p>
         <h1>{gallery.title}</h1>
         {gallery.description && <p className="gallery-cover-description">{gallery.description}</p>}
         <a className="gallery-cover-cta" href="#gallery-photos">Ver galeria <span aria-hidden="true">↓</span></a>

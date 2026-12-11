@@ -5,8 +5,8 @@ test("liveness and readiness report web, database, and private storage state", a
   const home = await request.get("/");
   expect(home.status()).toBe(200);
   const homeHtml = await home.text();
-  expect(homeHtml).toContain("receber uma seleção do cliente ou entregar todas as fotos");
-  expect(homeHtml).toContain("disponibilize a galeria completa em um só link");
+  expect(homeHtml).toContain('href="/cadastro"');
+  expect(homeHtml).toContain('href="/login"');
   expect(home.headers()["x-content-type-options"]).toBe("nosniff");
   expect(home.headers()["x-frame-options"]).toBe("DENY");
   expect(home.headers()["referrer-policy"]).toBe("no-referrer");

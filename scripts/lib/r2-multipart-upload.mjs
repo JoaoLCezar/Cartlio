@@ -20,6 +20,11 @@ function activeUploadWindow(reservation) {
   return { signingDate: new Date(now), expiresIn };
 }
 
+function activePartUploadWindow(reservation) {
+  if (reservation.r2_multipart_state !== "started") throw new Error("UPLOAD_CLOSED");
+  return activeUploadWindow(reservation);
+}
+
 function validUploadId(value) {
   return typeof value === "string" && /^[!-~]{1,1024}$/.test(value);
 }
@@ -46,6 +51,21 @@ function completeParts(response, sizes) {
       throw new Error("R2_MULTIPART_PARTS_MISMATCH");
     }
     return { PartNumber: part.PartNumber, ETag: part.ETag };
+  });
+}
+
+function resumableParts(response, sizes) {
+  if (response.IsTruncated) throw new Error("R2_MULTIPART_PARTS_MISMATCH");
+  const listed = [...(response.Parts ?? [])].sort((left, right) => left.PartNumber - right.PartNumber);
+  const seen = new Set();
+  return listed.map(part => {
+    const index = part.PartNumber - 1;
+    if (!Number.isInteger(part.PartNumber) || index < 0 || index >= sizes.length || seen.has(part.PartNumber)
+      || part.Size !== sizes[index] || !isStrongR2Etag(part.ETag)) {
+      throw new Error("R2_MULTIPART_PARTS_MISMATCH");
+    }
+    seen.add(part.PartNumber);
+    return { partNumber: part.PartNumber, etag: part.ETag, byteSize: part.Size };
   });
 }
 
@@ -83,7 +103,7 @@ export function createR2MultipartAccess(env = process.env, { requestHandler } = 
 
     async signPart(reservation, partNumber) {
       const { target, sizes } = locator(reservation);
-      const window = activeUploadWindow(reservation);
+      const window = activePartUploadWindow(reservation);
       if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > sizes.length) {
         throw new Error("R2_MULTIPART_PARTS_MISMATCH");
       }
@@ -92,6 +112,18 @@ export function createR2MultipartAccess(env = process.env, { requestHandler } = 
         ...target, PartNumber: partNumber, ContentLength: byteSize,
       }), { ...window, signableHeaders: new Set(["content-length"]) });
       return { url, method: "PUT", partNumber, byteSize };
+    },
+
+    async listParts(reservation) {
+      const { target, sizes } = locator(reservation);
+      activePartUploadWindow(reservation);
+      let listed;
+      try {
+        listed = await send(new ListPartsCommand({ ...target, MaxParts: sizes.length + 1 }));
+      } catch (error) {
+        handleStorageFailure(error);
+      }
+      return resumableParts(listed, sizes);
     },
 
     async complete(reservation) {

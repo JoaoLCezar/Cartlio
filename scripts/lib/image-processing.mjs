@@ -11,6 +11,12 @@ function escapeXml(value) {
   })[character]);
 }
 
+// Previews are public: never stamp the private workspace name, only the public brand.
+export const defaultWatermarkLabel = "Quadrics";
+export function publicWatermarkLabel(publicBrandName) {
+  return String(publicBrandName ?? "").trim() || defaultWatermarkLabel;
+}
+
 export function watermarkSvg(text, width, height) {
   const label = [...String(text ?? "").trim()].slice(0, 60).join("") || "PROVA";
   const safeLabel = escapeXml(label);

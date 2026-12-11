@@ -18,7 +18,7 @@ function reservation(overrides = {}) {
     storage_provider: "r2", tenant_id: tenant, gallery_id: gallery, id,
     object_path: `${tenant}/${gallery}/${id}.png`, byte_size: partSize + 128,
     content_type: "image/png", r2_multipart_upload_id: "fixture/upload+id",
-    r2_multipart_started_at: new Date().toISOString(),
+    r2_multipart_state: "started", r2_multipart_started_at: new Date().toISOString(),
     state: "reserved", expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), ...overrides,
   };
 }
@@ -70,7 +70,33 @@ test("R2 multipart signs only in-range parts for the recorded upload ID and exac
   await assert.rejects(access.signPart(reservation(), 3), { message: "R2_MULTIPART_PARTS_MISMATCH" });
   await assert.rejects(access.signPart(reservation({ r2_multipart_upload_id: null }), 1), { message: "R2_MULTIPART_ID_REQUIRED" });
   await assert.rejects(access.signPart(reservation({ state: "canceling" }), 1), { message: "UPLOAD_CLOSED" });
+  await assert.rejects(access.signPart(reservation({ r2_multipart_state: "completing" }), 1), { message: "UPLOAD_CLOSED" });
   assert.equal(requests.length, 0);
+});
+
+test("R2 multipart lists only valid parts already stored for the reserved upload", async () => {
+  const partial = `<ListPartsResult><IsTruncated>false</IsTruncated>
+    <Part><PartNumber>1</PartNumber><ETag>"part-1"</ETag><Size>${partSize}</Size></Part></ListPartsResult>`;
+  const { access, requests } = mockAccess([200, partial]);
+  assert.deepEqual(await access.listParts(reservation()), [{ partNumber: 1, etag: '"part-1"', byteSize: partSize }]);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "GET");
+  assert.equal(requests[0].query.uploadId, "fixture/upload+id");
+});
+
+test("R2 multipart rejects truncated, out-of-range, duplicated, or wrong-sized resumed parts", async () => {
+  const valid = `<Part><PartNumber>1</PartNumber><ETag>"part-1"</ETag><Size>${partSize}</Size></Part>`;
+  const invalidListings = [
+    `<ListPartsResult><IsTruncated>true</IsTruncated>${valid}</ListPartsResult>`,
+    `<ListPartsResult><IsTruncated>false</IsTruncated><Part><PartNumber>3</PartNumber><ETag>"part-3"</ETag><Size>1</Size></Part></ListPartsResult>`,
+    `<ListPartsResult><IsTruncated>false</IsTruncated>${valid}${valid}</ListPartsResult>`,
+    `<ListPartsResult><IsTruncated>false</IsTruncated><Part><PartNumber>1</PartNumber><ETag>"part-1"</ETag><Size>${partSize - 1}</Size></Part></ListPartsResult>`,
+  ];
+  for (const xml of invalidListings) {
+    await assert.rejects(mockAccess([200, xml]).access.listParts(reservation()), { message: "R2_MULTIPART_PARTS_MISMATCH" });
+  }
+  await assert.rejects(mockAccess().access.listParts(reservation({ state: "canceling" })), { message: "UPLOAD_CLOSED" });
+  await assert.rejects(mockAccess().access.listParts(reservation({ r2_multipart_state: "completing" })), { message: "UPLOAD_CLOSED" });
 });
 
 test("R2 multipart uses exactly the provider-listed parts and completes without overwriting an object", async () => {

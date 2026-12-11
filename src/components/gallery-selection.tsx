@@ -184,11 +184,11 @@ export function GallerySelection({ token, photos: initialPhotos, photoCount, sel
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "toggle", photoId: photo.id, selected }),
       });
-      const result = await response.json() as { count?: number; error?: string; retryAfter?: number };
+      const result = await response.json() as { count?: number; error?: string; code?: string; retryAfter?: number };
       if (response.status === 429) throw new Error(selectionRateLimitMessage(result.retryAfter));
-      if (!response.ok) throw new Error(result.error?.includes("SELECTION_SUBMITTED")
+      if (!response.ok) throw new Error(result.code === "SELECTION_SUBMITTED"
         ? "Esta seleção já foi enviada. Atualize a página."
-        : result.error?.includes("SELECTION_LIMIT") ? `Este link permite escolher até ${selectionLimit} ${selectionLimit === 1 ? "foto" : "fotos"}.`
+        : result.code === "SELECTION_LIMIT" ? `Este link permite escolher até ${selectionLimit} ${selectionLimit === 1 ? "foto" : "fotos"}.`
           : result.error ?? "Não foi possível salvar a escolha. Atualize a página e tente novamente.");
       if (typeof result.count !== "number") throw new Error("Acesso negado. Reabra o link e informe o PIN.");
       setSelectedIds(current => {
@@ -217,8 +217,14 @@ export function GallerySelection({ token, photos: initialPhotos, photoCount, sel
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "submit", clientName: name.trim() }),
       });
-      const result = await response.json() as { submitted?: boolean; error?: string; retryAfter?: number };
+      const result = await response.json() as { submitted?: boolean; error?: string; code?: string; retryAfter?: number };
       if (response.status === 429) throw new Error(selectionRateLimitMessage(result.retryAfter));
+      if (result.code === "SELECTION_SUBMITTED") {
+        setSubmitted(true);
+        setMessage("Esta seleção já foi enviada. O fotógrafo já pode conferir suas escolhas.");
+        router.refresh();
+        return;
+      }
       if (!response.ok) throw new Error(result.error ?? "Não foi possível enviar a seleção.");
       if (result.submitted !== true) throw new Error("Uma foto escolhida deixou de estar disponível ou o acesso expirou. Atualize a página e revise a seleção.");
       setSubmitted(true);
@@ -302,10 +308,10 @@ export function GallerySelection({ token, photos: initialPhotos, photoCount, sel
         {isDelivery && <p className="gallery-selection-intro delivery-intro">{downloadsEnabled ? "Todas as fotos prontas estão disponíveis para visualização e download dos originais." : "Todas as fotos prontas estão disponíveis para visualização. O fotógrafo desativou os downloads dos originais."}</p>}
         {!isDelivery && <p className="gallery-selection-intro">{submitted ? "Sua seleção foi enviada e está fechada para alterações." : `Marque até ${selectionLimit} ${selectionLimit === 1 ? "foto" : "fotos"}. Suas escolhas são salvas neste link e podem ser revisadas antes do envio.`}</p>}
       </div>
-      <div className="flex flex-col items-end gap-3 text-right">
+      <div className="gallery-selection-actions">
         <p className="gallery-selection-intro">{isDelivery ? photoSearch.trim() ? `${matchingPhotoCount} resultados` : `${photoCount} fotos prontas` : `${selectedIds.size} de ${selectionLimit} escolhidas`}</p>
         {downloadsEnabled && (isDelivery || submitted) && (isDelivery ? photoCount > 0 : selectedIds.size > 0) && <a
-          className="button-secondary"
+          className="button"
           href={`/g/${token}/download/zip`}
         >{isDelivery ? "Baixar todas em ZIP" : "Baixar seleção em ZIP"}</a>}
       </div>
